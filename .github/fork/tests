@@ -1,0 +1,6 @@
+#!/bin/sh
+# This fork's own tests, run on each merged tree by the install repository's
+# scripts/sync-forks.sh --tests, from the root of its cache clone.
+set -e
+npm ci --ignore-scripts --no-audit --no-fund --loglevel=error
+npx --no-install tsx --test tests/self_host_encryption.test.ts
