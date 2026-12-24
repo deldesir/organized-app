@@ -15,6 +15,7 @@ import MeetingPart from '@features/meetings/meeting_part';
 import Tooltip from '@components/tooltip';
 import Typography from '@components/typography';
 import PersonSelector from '@features/meetings/person_selector';
+import AYFChairmanSelector from '@features/meetings/ayf_chairman_selector';
 
 const MinistryPart = (props: MinistryPartProps) => {
   const { t } = useAppTranslation();
@@ -26,11 +27,17 @@ const MinistryPart = (props: MinistryPartProps) => {
   const {
     type,
     assignmentType,
+    isChairmanPart,
     doublePerson,
     showAssistant,
     assignmentName,
     dataView,
   } = useMinistryPart(props);
+
+  const studentLabel =
+    assignmentType === AssignmentCode.MM_Discussion
+      ? t('tr_brother')
+      : t('tr_student');
 
   return (
     <DoubleFieldContainer sx={{ flexDirection: laptopUp ? 'row' : 'column' }}>
@@ -44,7 +51,7 @@ const MinistryPart = (props: MinistryPartProps) => {
       </PrimaryFieldContainer>
       <SecondaryFieldContainer sx={{ maxWidth: laptopUp ? '360px' : '100%' }}>
         <ClassAssignmentContainer>
-          {assignmentType !== AssignmentCode.MM_Discussion && doublePerson && (
+          {doublePerson && (
             <Typography
               className="body-small-semibold"
               sx={{
@@ -56,24 +63,24 @@ const MinistryPart = (props: MinistryPartProps) => {
           )}
 
           <PersonDoubleContainer>
-            <Tooltip
-              title={t('tr_notEditableInEditPartsMode')}
-              show={isEdit}
-              followCursor
-            >
-              <PersonSelector
-                key={selectedWeek}
-                week={selectedWeek}
-                label={
-                  assignmentType === AssignmentCode.MM_Discussion
-                    ? t('tr_brother')
-                    : t('tr_student')
-                }
-                type={assignmentType}
-                assignment={assignmentName.main_hall.student}
-                readOnly={isEdit}
-              />
-            </Tooltip>
+            {isChairmanPart ? (
+              <AYFChairmanSelector key={selectedWeek} week={selectedWeek} />
+            ) : (
+              <Tooltip
+                title={t('tr_notEditableInEditPartsMode')}
+                show={isEdit}
+                followCursor
+              >
+                <PersonSelector
+                  key={selectedWeek}
+                  week={selectedWeek}
+                  label={studentLabel}
+                  type={assignmentType}
+                  assignment={assignmentName.main_hall.student}
+                  readOnly={isEdit}
+                />
+              </Tooltip>
+            )}
 
             {showAssistant && (
               <Tooltip
@@ -105,20 +112,28 @@ const MinistryPart = (props: MinistryPartProps) => {
               {t('tr_auxClass')}
             </Typography>
             <PersonDoubleContainer>
-              <Tooltip
-                title={t('tr_notEditableInEditPartsMode')}
-                show={isEdit}
-                followCursor
-              >
-                <PersonSelector
+              {isChairmanPart ? (
+                <AYFChairmanSelector
                   key={selectedWeek}
                   week={selectedWeek}
-                  label={t('tr_student')}
-                  type={assignmentType}
-                  assignment={assignmentName.aux_class_1.student}
-                  readOnly={isEdit}
+                  auxClass
                 />
-              </Tooltip>
+              ) : (
+                <Tooltip
+                  title={t('tr_notEditableInEditPartsMode')}
+                  show={isEdit}
+                  followCursor
+                >
+                  <PersonSelector
+                    key={selectedWeek}
+                    week={selectedWeek}
+                    label={studentLabel}
+                    type={assignmentType}
+                    assignment={assignmentName.aux_class_1.student}
+                    readOnly={isEdit}
+                  />
+                </Tooltip>
+              )}
 
               {showAssistant && (
                 <Tooltip

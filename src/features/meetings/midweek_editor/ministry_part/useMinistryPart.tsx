@@ -13,7 +13,11 @@ import { Week } from '@definition/week_type';
 import { AssignmentCode, AssignmentFieldType } from '@definition/assignment';
 import { MinistryPartProps } from './index.types';
 import { schedulesState } from '@states/schedules';
-import { sourcesCheckAYFExplainBeliefsAssignment } from '@services/app/sources';
+import {
+  sourcesCheckAYFAuxClass,
+  sourcesCheckAYFChairmanAssignment,
+  sourcesCheckAYFExplainBeliefsAssignment,
+} from '@services/app/sources';
 
 const useMinistryPart = ({ part, selectedWeek }: MinistryPartProps) => {
   const sources = useAtomValue(sourcesState);
@@ -96,22 +100,29 @@ const useMinistryPart = ({ part, selectedWeek }: MinistryPartProps) => {
     return false;
   }, [ayfPart, lang, sourceLocale]);
 
+  const isChairmanPart = useMemo(() => {
+    return sourcesCheckAYFChairmanAssignment(ayfPart.src[lang], sourceLocale);
+  }, [ayfPart, lang, sourceLocale]);
+
   const doublePerson = useMemo(() => {
-    return showDoublePerson && assignmentType !== AssignmentCode.MM_Discussion;
-  }, [showDoublePerson, assignmentType]);
+    return showDoublePerson && sourcesCheckAYFAuxClass(source, part, lang);
+  }, [showDoublePerson, source, part, lang]);
 
   const showAssistant = useMemo(() => {
+    if (isChairmanPart) return false;
+
     return (
       (assignmentType !== AssignmentCode.MM_ExplainingBeliefs &&
         assignmentType !== AssignmentCode.MM_Talk &&
         assignmentType !== AssignmentCode.MM_Discussion) ||
       (assignmentType === AssignmentCode.MM_ExplainingBeliefs && !isTalk)
     );
-  }, [assignmentType, isTalk]);
+  }, [assignmentType, isTalk, isChairmanPart]);
 
   return {
     type,
     assignmentType,
+    isChairmanPart,
     doublePerson,
     showAssistant,
     assignmentName,
