@@ -41,6 +41,8 @@ import {
 } from '@definition/sources';
 import {
   sourcesCBSGetTitle,
+  sourcesCheckAYFAuxClass,
+  sourcesCheckAYFChairmanAssignment,
   sourcesCheckAYFExplainBeliefsAssignment,
   sourcesCheckLCAssignments,
   sourcesCountLC,
@@ -61,6 +63,7 @@ import {
 } from '@definition/schedules';
 import {
   ASSIGNMENT_PATH,
+  LANGUAGE_LIST,
   MIDWEEK_FULL,
   MIDWEEK_WITH_CBS,
   MIDWEEK_WITH_LIVING,
@@ -108,6 +111,7 @@ import {
 } from '@states/field_service_groups';
 import { monthNamesState, monthShortNamesState } from '@states/app';
 import {
+  generateMonthNames,
   generateMonthShortNames,
   getTranslation,
 } from '@services/i18n/translation';
@@ -315,9 +319,24 @@ export const schedulesMidweekInfo = (week: string) => {
       const type: AssignmentCode =
         source.midweek_meeting[`ayf_part${a}`].type[lang];
 
+      // a part given by the chairman needs no assignment
+      if (
+        sourcesCheckAYFChairmanAssignment(
+          source.midweek_meeting[`ayf_part${a}`].src[lang],
+          sourceLocale
+        )
+      ) {
+        continue;
+      }
+
+      const hasAuxClass =
+        weekType === Week.NORMAL &&
+        countAux &&
+        sourcesCheckAYFAuxClass(source, a, lang);
+
       // discussion part
       if (type === AssignmentCode.MM_Discussion) {
-        total = total + 1;
+        total = total + (hasAuxClass ? 2 : 1);
       }
 
       // student discussion part
@@ -398,7 +417,7 @@ export const schedulesMidweekInfo = (week: string) => {
       }
 
       // student aux class
-      if (weekType === Week.NORMAL && countAux) {
+      if (hasAuxClass) {
         assignment =
           schedule.midweek_meeting[`ayf_part${a}`].aux_class_1.student;
 
@@ -851,6 +870,39 @@ export const schedulesGetSpeakerDetails = (
   });
 };
 
+// the monthly view used to offer the second class for every discussion
+const schedulesIsUnusedAuxClass = (
+  assignment: string,
+  source: SourceWeekType | undefined,
+  lang: string
+) => {
+  const part = /^MM_AYFPart(\d)_.*_B$/.exec(assignment)?.[1];
+
+  if (!part) return false;
+
+  return !sourcesCheckAYFAuxClass(source, Number(part), lang);
+};
+
+// a student or assistant saved before the workbook gave the part to the
+// chairman must not count as that person's assignment
+const schedulesIsAYFChairmanField = (
+  assignment: string,
+  source: SourceWeekType,
+  lang: string
+) => {
+  const part = /^MM_AYFPart(\d)_/.exec(assignment)?.[1];
+
+  if (!part) return false;
+
+  const locale =
+    LANGUAGE_LIST.find((record) => record.code.toUpperCase() === lang)
+      ?.threeLettersCode ?? 'eng';
+
+  const ayfPart: ApplyMinistryType = source.midweek_meeting[`ayf_part${part}`];
+
+  return sourcesCheckAYFChairmanAssignment(ayfPart?.src[lang], locale);
+};
+
 export const schedulesGetHistoryDetails = ({
   schedule,
   source,
@@ -1172,6 +1224,9 @@ export const schedulesBuildHistoryList = () => {
           languages
             .find((l) => l.type === assigned.type)
             ?.value.toUpperCase() ?? 'E';
+
+        if (schedulesIsUnusedAuxClass(key, source, lang)) continue;
+        if (schedulesIsAYFChairmanField(key, source, lang)) continue;
 
         const history = schedulesGetHistoryDetails({
           assigned,
@@ -1798,6 +1853,8 @@ export const schedulesWeekNoMeeting = (week: Week) => {
 
 export const schedulesS89Data = (schedule: SchedWeekType, dataView: string) => {
   const fullnameOption = store.get(fullnameOptionState);
+  const lang = store.get(JWLangState);
+  const source = sourcesFind(schedule.weekOf);
 
   const result: S89DataType[] = [];
 
@@ -1839,6 +1896,11 @@ export const schedulesS89Data = (schedule: SchedWeekType, dataView: string) => {
       MIDWEEK_WITH_STUDENTS_LANGUAGE_GROUP.includes(languageWeekType) &&
       assignment.endsWith('_B')
     ) {
+      continue;
+    }
+
+    if (schedulesIsUnusedAuxClass(assignment, source, lang)) continue;
+    if (source && schedulesIsAYFChairmanField(assignment, source, lang)) {
       continue;
     }
 
@@ -2281,6 +2343,16 @@ export const schedulesMidweekData = (
         sourcesPartTiming(source, assignment, dataView, lang) + ' ' + minLabel;
 
       const src = ayfSource.src[lang];
+
+      if (sourcesCheckAYFChairmanAssignment(src, sourceLocale)) {
+        result[fieldLabel] = '';
+        result[fieldNameA] = result.chairman_A_name;
+        result[fieldStudentNameA] = result.chairman_A_name;
+        result[fieldNameB] = result.chairman_B_name;
+        result[fieldStudentNameB] = result.chairman_B_name;
+        continue;
+      }
+
       const isTalk =
         ayfType === AssignmentCode.MM_ExplainingBeliefs
           ? sourcesCheckAYFExplainBeliefsAssignment(src, sourceLocale)
@@ -2334,7 +2406,11 @@ export const schedulesMidweekData = (
         result[fieldAssistantNameA] = assistant;
       }
 
-      if (week_type !== Week.CO_VISIT && hasAux) {
+      if (
+        week_type !== Week.CO_VISIT &&
+        hasAux &&
+        sourcesCheckAYFAuxClass(source, i, lang)
+      ) {
         result[fieldNameB] = schedulesWeekGetAssigned({
           schedule,
           dataView,
@@ -2989,6 +3065,11 @@ export const schedulesGetMeetingDate = ({
   const lang = store.get(JWLangState);
   const useExact = store.get(meetingExactDateState);
 
+  // printouts speak the congregation language, while the on-screen view
+  // speaks the UI language. When the JW date string is missing, the fallback
+  // below must still use congregation month names, not UI ones.
+  const sourceLocale = store.get(JWLangLocaleState);
+
   dataView = dataView ?? userDataView;
 
   const schedule = schedules.find((record) => record.weekOf === week);
@@ -3011,11 +3092,20 @@ export const schedulesGetMeetingDate = ({
   const month = meetingDate.getMonth();
   const year = meetingDate.getFullYear();
 
-  const monthName = short ? monthShortNames[month] : monthNames[month];
+  let monthName: string;
+  if (forPrint) {
+    const printNames = short
+      ? generateMonthShortNames(sourceLocale)
+      : generateMonthNames(sourceLocale);
+    monthName = printNames[month];
+  } else {
+    monthName = short ? monthShortNames[month] : monthNames[month];
+  }
 
   if (locale === '') {
     locale = getTranslation({
       key,
+      language: forPrint ? sourceLocale : undefined,
       params: { date: vardate, month: monthName, year },
     });
   }

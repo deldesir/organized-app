@@ -19,8 +19,17 @@ const PartRow = (props: PartRowProps) => {
 
   const { laptopUp } = useBreakpoints();
 
-  const { showAuxClass, studentField, ayfType, showAssistant } =
+  const { showAuxClass, studentField, ayfType, isChairmanPart, showAssistant } =
     usePartRow(props);
+
+  const studentLabel =
+    ayfType === AssignmentCode.MM_Discussion
+      ? t('tr_brother')
+      : t('tr_student');
+  const mainHallLabel = isChairmanPart ? t('tr_chairman') : studentLabel;
+  const auxClassLabel = isChairmanPart
+    ? t('tr_auxClassCounselor')
+    : studentLabel;
 
   return (
     <DoubleFieldContainer sx={{ flexDirection: laptopUp ? 'row' : 'column' }}>
@@ -39,7 +48,7 @@ const PartRow = (props: PartRowProps) => {
       <SecondaryFieldContainer sx={{ maxWidth: laptopUp ? '360px' : '100%' }}>
         <Stack spacing="8px" divider={<Divider color="var(--grey-200)" />}>
           <Stack spacing="4px">
-            {showAuxClass && ayfType !== AssignmentCode.MM_Discussion && (
+            {showAuxClass && (
               <Typography
                 className="body-small-semibold"
                 sx={{
@@ -52,7 +61,7 @@ const PartRow = (props: PartRowProps) => {
 
             <Stack>
               <PersonComponent
-                label={`${ayfType === AssignmentCode.MM_Discussion ? t('tr_brother') : t('tr_student')}:`}
+                label={`${mainHallLabel}:`}
                 week={props.week}
                 assignment={studentField.main_hall.student}
                 dataView={props.dataView}
@@ -71,20 +80,18 @@ const PartRow = (props: PartRowProps) => {
 
           {showAuxClass && (
             <Stack spacing="4px">
-              {ayfType !== AssignmentCode.MM_Discussion && (
-                <Typography
-                  className="body-small-semibold"
-                  sx={{
-                    color: 'var(--grey-350)',
-                  }}
-                >
-                  {t('tr_auxClassroom')}
-                </Typography>
-              )}
+              <Typography
+                className="body-small-semibold"
+                sx={{
+                  color: 'var(--grey-350)',
+                }}
+              >
+                {t('tr_auxClassroom')}
+              </Typography>
 
               <Stack>
                 <PersonComponent
-                  label={`${t('tr_student')}:`}
+                  label={`${auxClassLabel}:`}
                   week={props.week}
                   assignment={studentField.aux_class.student}
                   dataView={props.dataView}
